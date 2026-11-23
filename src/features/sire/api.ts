@@ -14,6 +14,8 @@ export interface CreateJobInput {
   archivo: File
   sin_sire: boolean
   reutilizar_propuesta: boolean
+  // Solo ventas con boletas: incluir la hoja «Dashboard» en el reporte.
+  incluir_dashboard: boolean
   cobertura_fechas: string[] | null
   mapeo_columnas?: MapeoConfig | null
   guardar_formato?: boolean
@@ -29,6 +31,7 @@ export async function createJob(input: CreateJobInput): Promise<ReconciliationJo
   form.append("archivo", input.archivo)
   form.append("sin_sire", String(input.sin_sire))
   form.append("reutilizar_propuesta", String(input.reutilizar_propuesta))
+  form.append("incluir_dashboard", String(input.incluir_dashboard))
   if (input.tipo_libro === "ventas" && input.cobertura_fechas !== null) {
     form.append("cobertura_fechas", JSON.stringify(input.cobertura_fechas))
   }

@@ -53,6 +53,7 @@ export function NuevaConciliacionPage() {
   const [filesMesAnterior, setFilesMesAnterior] = useState<File[]>([])
   const [reutilizar, setReutilizar] = useState(true)
   const [sinSire, setSinSire] = useState(false)
+  const [incluirDashboard, setIncluirDashboard] = useState(true)
 
   const [analisis, setAnalisis] = useState<AnalisisArchivo | null>(null)
   const [mapeoConfig, setMapeoConfig] = useState<MapeoConfig | null>(null)
@@ -130,6 +131,7 @@ export function NuevaConciliacionPage() {
         archivo: file as File,
         sin_sire: tipoLibro === "compras" && sinSire,
         reutilizar_propuesta: ofrecerReuso && reutilizar,
+        incluir_dashboard: tipoLibro === "ventas" && incluirDashboard,
         cobertura_fechas: tipoLibro === "ventas" && analisis ? (cobertura ?? null) : null,
         mapeo_columnas: analisis?.solo_lectura ? null : mapeoConfig,
         guardar_formato: puedeGuardar && guardarFormato,
@@ -262,6 +264,24 @@ export function NuevaConciliacionPage() {
                     </Alert>
                   )}
                 </div>
+              )}
+
+              {tipoLibro === "ventas" && (
+                <label className="flex cursor-pointer items-start gap-2 rounded-lg border bg-muted/30 p-3 text-sm">
+                  <input
+                    type="checkbox"
+                    checked={incluirDashboard}
+                    onChange={(e) => setIncluirDashboard(e.target.checked)}
+                    className="mt-0.5"
+                  />
+                  <span>
+                    Incluir dashboard comparativo
+                    <span className="block text-xs text-muted-foreground">
+                      Hoja interactiva de boletas por serie y día. Desmárcala si no la necesitas; el
+                      reporte sale más liviano.
+                    </span>
+                  </span>
+                </label>
               )}
 
               {ofrecerReuso && (
