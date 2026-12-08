@@ -106,7 +106,10 @@ function SolCard({ sunat, sire, ruc }: { sunat: boolean; sire: boolean; ruc: str
             <Input id="sol-clave" type="password" value={clave} onChange={(e) => setClave(e.target.value)} autoComplete="off" />
           </FormField>
         </div>
-        <Button disabled={guardar.isPending || !usuario || !clave} onClick={() => guardar.mutate()}>
+        <Button
+          disabled={guardar.isPending || !usuario || !clave || (sire && sireCred.isLoading)}
+          onClick={() => guardar.mutate()}
+        >
           Guardar credenciales SOL
         </Button>
       </CardContent>
@@ -161,7 +164,10 @@ function ApiSireCard() {
             <Input id="sire-cs" type="password" value={clientSecret} onChange={(e) => setClientSecret(e.target.value)} autoComplete="off" />
           </FormField>
         </div>
-        <Button disabled={guardar.isPending || !clientSecret} onClick={() => guardar.mutate()}>
+        <Button
+          disabled={guardar.isPending || !clientSecret || cred.isLoading}
+          onClick={() => guardar.mutate()}
+        >
           Guardar API SIRE
         </Button>
       </CardContent>
