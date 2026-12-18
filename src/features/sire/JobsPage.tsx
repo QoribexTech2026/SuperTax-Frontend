@@ -1,5 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Download, Eye, FileSpreadsheet, FileText, Inbox, Plus, RotateCcw, Search } from "lucide-react"
+import {
+  ChevronDown,
+  ChevronRight,
+  Download,
+  Eye,
+  FileSpreadsheet,
+  FileText,
+  Inbox,
+  Plus,
+  RotateCcw,
+  Search,
+} from "lucide-react"
 import { useState } from "react"
 import { Link } from "react-router-dom"
 import { toast } from "sonner"
@@ -17,6 +28,7 @@ import { apiError } from "@/shared/lib/api/error"
 import { formatFecha, formatPeriodo } from "@/shared/lib/format"
 import { useActiveCompany } from "@/shared/stores/activeCompany"
 import { AsyncBoundary } from "@/shared/ui/async-boundary"
+import { Badge } from "@/shared/ui/badge"
 import { Button, buttonVariants } from "@/shared/ui/button"
 import { Card, CardContent } from "@/shared/ui/card"
 import { DataTable } from "@/shared/ui/data-table"
@@ -42,6 +54,7 @@ export function JobsPage() {
   const [estado, setEstado] = useState<JobStatus | "todos">("todos")
   const [busqueda, setBusqueda] = useState("")
   const [abierto, setAbierto] = useState<ReconciliationJob | null>(null)
+  const [propuestasAbierto, setPropuestasAbierto] = useState(true)
 
   const jobs = useQuery({
     queryKey: ["sire", "jobs", companyId],
@@ -117,13 +130,20 @@ export function JobsPage() {
             </Button>
             {job.has_propuesta ? (
               <>
-                <Button size="icon" variant="ghost" aria-label="Descargar TXT" onClick={() => bajarPropuesta(job.id, "txt")}>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  aria-label="Descargar TXT"
+                  title="Descargar TXT"
+                  onClick={() => bajarPropuesta(job.id, "txt")}
+                >
                   <FileText className="size-4" />
                 </Button>
                 <Button
                   size="icon"
                   variant="ghost"
-                  aria-label="Descargar Excel"
+                  aria-label={job.has_propuesta_partes ? "Descargar Excel (en partes, ZIP)" : "Descargar Excel"}
+                  title={job.has_propuesta_partes ? "Descargar Excel (en partes, ZIP)" : "Descargar Excel"}
                   onClick={() => bajarPropuesta(job.id, job.has_propuesta_partes ? "partes" : "xlsx")}
                 >
                   <FileSpreadsheet className="size-4" />
@@ -170,6 +190,44 @@ export function JobsPage() {
         const propuestas = ordenados.filter((j) => j.solo_propuesta)
         return (
           <div className="space-y-8">
+            {propuestas.length > 0 ? (
+              <section className="space-y-3">
+                <button
+                  type="button"
+                  onClick={() => setPropuestasAbierto((v) => !v)}
+                  className="flex w-full items-center gap-2 text-left"
+                  aria-expanded={propuestasAbierto}
+                >
+                  {propuestasAbierto ? (
+                    <ChevronDown className="size-4 text-muted-foreground" />
+                  ) : (
+                    <ChevronRight className="size-4 text-muted-foreground" />
+                  )}
+                  <span className="text-sm font-semibold text-foreground">Descargas de propuesta</span>
+                  <Badge tone="info">{propuestas.length}</Badge>
+                  <span className="text-xs text-muted-foreground">
+                    · propuestas de SUNAT descargadas sin conciliar (TXT o Excel)
+                  </span>
+                </button>
+                {propuestasAbierto ? (
+                  <Card>
+                    <CardContent className="p-0">
+                      <DataTable
+                        columns={columnasPropuestas}
+                        data={propuestas}
+                        getRowId={(j) => String(j.id)}
+                        empty={
+                          <p className="p-6 text-center text-sm text-muted-foreground">
+                            Aún no hay descargas de propuesta.
+                          </p>
+                        }
+                      />
+                    </CardContent>
+                  </Card>
+                ) : null}
+              </section>
+            ) : null}
+
             <section className="space-y-4">
               <TableToolbar
                 actions={
@@ -217,31 +275,6 @@ export function JobsPage() {
                 </CardContent>
               </Card>
             </section>
-
-            {propuestas.length > 0 ? (
-              <section className="space-y-3">
-                <div>
-                  <h3 className="text-sm font-semibold text-foreground">Descargas de propuesta</h3>
-                  <p className="text-xs text-muted-foreground">
-                    Propuestas de SUNAT descargadas sin conciliar (TXT o Excel).
-                  </p>
-                </div>
-                <Card>
-                  <CardContent className="p-0">
-                    <DataTable
-                      columns={columnasPropuestas}
-                      data={propuestas}
-                      getRowId={(j) => String(j.id)}
-                      empty={
-                        <p className="p-6 text-center text-sm text-muted-foreground">
-                          Aún no hay descargas de propuesta.
-                        </p>
-                      }
-                    />
-                  </CardContent>
-                </Card>
-              </section>
-            ) : null}
           </div>
         )
       }}
