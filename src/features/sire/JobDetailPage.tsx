@@ -297,15 +297,33 @@ export function JobDetailPage() {
                     <FileText className="size-4" />
                     Propuesta SUNAT (TXT)
                   </Button>
-                  <Button
-                    variant="outline"
-                    onClick={() =>
-                      bajar(() => descargarPropuesta(job.id, "xlsx"), "No se pudo descargar la propuesta")
-                    }
-                  >
-                    <FileSpreadsheet className="size-4" />
-                    Propuesta SUNAT (Excel)
-                  </Button>
+                  {job.has_propuesta_partes ? (
+                    <Button
+                      variant="outline"
+                      onClick={() =>
+                        bajar(
+                          () => descargarPropuesta(job.id, "partes"),
+                          "No se pudo descargar el Excel en partes",
+                        )
+                      }
+                    >
+                      <FileSpreadsheet className="size-4" />
+                      Propuesta SUNAT (Excel en partes, ZIP)
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="outline"
+                      onClick={() =>
+                        bajar(
+                          () => descargarPropuesta(job.id, "xlsx"),
+                          "No se pudo descargar la propuesta",
+                        )
+                      }
+                    >
+                      <FileSpreadsheet className="size-4" />
+                      Propuesta SUNAT (Excel)
+                    </Button>
+                  )}
                 </>
               )}
             </CardContent>

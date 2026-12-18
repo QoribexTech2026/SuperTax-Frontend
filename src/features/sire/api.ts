@@ -268,9 +268,13 @@ export function descargarCsv(jobId: number, escenario: "a" | "b" | "c" | "d"): P
   )
 }
 
-export function descargarPropuesta(jobId: number, formato: "txt" | "xlsx"): Promise<void> {
+export function descargarPropuesta(
+  jobId: number,
+  formato: "txt" | "xlsx" | "partes",
+): Promise<void> {
+  const ext = formato === "partes" ? "zip" : formato
   return descargar(
     `/api/sire/jobs/${jobId}/propuesta?formato=${formato}`,
-    `propuesta-sunat-${jobId}.${formato}`,
+    `propuesta-sunat-${jobId}.${ext}`,
   )
 }

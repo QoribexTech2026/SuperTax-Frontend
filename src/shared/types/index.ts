@@ -51,5 +51,6 @@ export interface ReconciliationJob {
   has_csv_c: boolean
   has_csv_d: boolean
   has_propuesta: boolean
+  has_propuesta_partes: boolean
   solo_propuesta: boolean
 }
