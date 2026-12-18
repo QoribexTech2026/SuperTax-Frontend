@@ -56,11 +56,12 @@ export function JobQuickView({
   resumePending: boolean
 }) {
   const completado = job.status === "completado"
+  const soloPropuesta = job.solo_propuesta
   return (
     <Drawer
       open
       onClose={onClose}
-      title={`Conciliación #${job.id}`}
+      title={`${soloPropuesta ? "Propuesta SUNAT" : "Conciliación"} #${job.id}`}
       className="max-w-md"
       footer={
         <div className="flex flex-wrap items-center gap-2">
@@ -84,19 +85,22 @@ export function JobQuickView({
       }
     >
       <div className="space-y-4">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <StatusBadge status={job.status} />
           <span className="font-medium tabular-nums">{formatPeriodo(job.periodo)}</span>
           <span className="capitalize text-muted-foreground">· {job.tipo_libro}</span>
+          {soloPropuesta ? <Badge tone="info">Solo propuesta</Badge> : null}
         </div>
 
         <div className="divide-y">
-          <Fila label="Archivo">
-            <span className="break-all">{job.empresa_filename ?? "—"}</span>
+          <Fila label={soloPropuesta ? "Tipo" : "Archivo"}>
+            <span className="break-all">
+              {soloPropuesta ? "Descarga de propuesta (sin conciliación)" : (job.empresa_filename ?? "—")}
+            </span>
           </Fila>
           <Fila label="Creado">{formatFechaHora(job.created_at)}</Fila>
           <Fila label="Completado">{formatFechaHora(job.completed_at)}</Fila>
-          {completado ? (
+          {completado && !soloPropuesta ? (
             <>
               <Fila label="Diferencia IGV total">
                 <MoneyCell amount={job.igv_diferencia_total} />
@@ -118,7 +122,15 @@ export function JobQuickView({
           </Alert>
         ) : null}
 
-        {completado ? (
+        {completado && soloPropuesta ? (
+          <Alert>
+            <AlertDescription>
+              Pedido de descarga de propuesta. Abre el detalle para descargarla (TXT o Excel).
+            </AlertDescription>
+          </Alert>
+        ) : null}
+
+        {completado && !soloPropuesta ? (
           <div className="grid grid-cols-4 gap-2">
             {ESCENARIOS.map(({ key, label }) => (
               <StatCard key={key} label={label} value={(job[key] as number | null) ?? 0} />
@@ -126,7 +138,7 @@ export function JobQuickView({
           </div>
         ) : null}
 
-        {completado && CSVS.some(({ has }) => job[has]) ? (
+        {completado && !soloPropuesta && CSVS.some(({ has }) => job[has]) ? (
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm text-muted-foreground">CSV:</span>
             {CSVS.filter(({ has }) => job[has]).map(({ escenario }) => (

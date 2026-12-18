@@ -11,6 +11,7 @@ import { apiError } from "@/shared/lib/api/error"
 import { formatFecha, formatPeriodo } from "@/shared/lib/format"
 import { useActiveCompany } from "@/shared/stores/activeCompany"
 import { AsyncBoundary } from "@/shared/ui/async-boundary"
+import { Badge } from "@/shared/ui/badge"
 import { Button, buttonVariants } from "@/shared/ui/button"
 import { Card, CardContent } from "@/shared/ui/card"
 import { DataTable } from "@/shared/ui/data-table"
@@ -62,8 +63,25 @@ export function JobsPage() {
   const columnas: ColumnDef<ReconciliationJob>[] = [
     { header: "#", cell: ({ row }) => <span className="font-mono text-xs">#{row.original.id}</span> },
     { header: "Periodo", cell: ({ row }) => <span className="font-medium tabular-nums">{formatPeriodo(row.original.periodo)}</span> },
-    { header: "Libro", cell: ({ row }) => <span className="capitalize">{row.original.tipo_libro}</span> },
-    { header: "Archivo", cell: ({ row }) => <span className="block max-w-[180px] truncate text-xs text-muted-foreground">{row.original.empresa_filename ?? "—"}</span> },
+    {
+      header: "Libro",
+      cell: ({ row }) => (
+        <div className="flex items-center gap-2">
+          <span className="capitalize">{row.original.tipo_libro}</span>
+          {row.original.solo_propuesta ? <Badge tone="info">Solo propuesta</Badge> : null}
+        </div>
+      ),
+    },
+    {
+      header: "Archivo",
+      cell: ({ row }) => (
+        <span className="block max-w-[180px] truncate text-xs text-muted-foreground">
+          {row.original.solo_propuesta
+            ? "Descarga de propuesta"
+            : (row.original.empresa_filename ?? "—")}
+        </span>
+      ),
+    },
     { header: "Estado", cell: ({ row }) => <StatusBadge status={row.original.status} /> },
     { header: "Creado", cell: ({ row }) => <span className="text-muted-foreground">{formatFecha(row.original.created_at)}</span> },
     {
