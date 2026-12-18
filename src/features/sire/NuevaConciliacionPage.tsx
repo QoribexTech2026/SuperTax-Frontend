@@ -15,7 +15,6 @@ import { toast } from "sonner"
 
 import {
   analizarArchivo,
-  crearPedidoPropuesta,
   createJob,
   listJobs,
   propuestaDisponible,
@@ -145,20 +144,6 @@ export function NuevaConciliacionPage() {
     },
     onError: (e) => toast.error(apiError(e, "No se pudo crear la conciliación")),
   })
-
-  // Solo descargar la propuesta SUNAT, sin subir PLE ni conciliar.
-  const pedirPropuesta = useMutation({
-    mutationFn: () => crearPedidoPropuesta(periodo, tipoLibro),
-    onSuccess: (job) => {
-      toast.success("Descargando la propuesta de SUNAT — estará lista en unos minutos")
-      queryClient.invalidateQueries({ queryKey: ["sire", "jobs"] })
-      navigate(`/sire/jobs/${job.id}`)
-    },
-    onError: (e) => toast.error(apiError(e, "No se pudo pedir la propuesta")),
-  })
-
-  const periodoOk = periodo.length === 6
-  const ocupado = crear.isPending || pedirPropuesta.isPending
 
   const generadoTexto = propuesta?.generado_a
     ? new Date(propuesta.generado_a).toLocaleString("es-PE", {
@@ -487,7 +472,7 @@ export function NuevaConciliacionPage() {
                 </div>
               )}
 
-              <Button type="submit" className="w-full" disabled={bloqueado || ocupado}>
+              <Button type="submit" className="w-full" disabled={bloqueado}>
                 {crear.isPending ? (
                   <>
                     <Loader2 className="size-4 animate-spin" />
@@ -497,36 +482,6 @@ export function NuevaConciliacionPage() {
                   "Iniciar conciliación"
                 )}
               </Button>
-
-              <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                <span className="h-px flex-1 bg-border" />
-                o solo
-                <span className="h-px flex-1 bg-border" />
-              </div>
-
-              <Button
-                type="button"
-                variant="outline"
-                className="w-full"
-                disabled={!periodoOk || ocupado}
-                onClick={() => pedirPropuesta.mutate()}
-              >
-                {pedirPropuesta.isPending ? (
-                  <>
-                    <Loader2 className="size-4 animate-spin" />
-                    Pidiendo la propuesta…
-                  </>
-                ) : (
-                  <>
-                    <Download className="size-4" />
-                    Solo descargar propuesta SUNAT
-                  </>
-                )}
-              </Button>
-              <p className="text-center text-xs text-muted-foreground">
-                Sin subir archivo ni conciliar. SUNAT la prepara en unos minutos; te llevamos
-                al detalle para descargarla (TXT o Excel) cuando esté lista.
-              </p>
             </form>
           </CardContent>
         </Card>

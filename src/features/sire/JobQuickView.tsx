@@ -50,10 +50,10 @@ export function JobQuickView({
 }: {
   job: ReconciliationJob
   onClose: () => void
-  onResume: (id: number) => void
-  onReporte: (id: number) => void
-  onCsv: (id: number, escenario: "a" | "b" | "c" | "d") => void
-  resumePending: boolean
+  onResume?: (id: number) => void
+  onReporte?: (id: number) => void
+  onCsv?: (id: number, escenario: "a" | "b" | "c" | "d") => void
+  resumePending?: boolean
 }) {
   const completado = job.status === "completado"
   const soloPropuesta = job.solo_propuesta
@@ -70,13 +70,13 @@ export function JobQuickView({
             Abrir detalle completo
           </Link>
           {job.has_report ? (
-            <Button size="sm" onClick={() => onReporte(job.id)}>
+            <Button size="sm" onClick={() => onReporte?.(job.id)}>
               <Download className="size-4" />
               Reporte
             </Button>
           ) : null}
           {job.can_resume ? (
-            <Button size="sm" variant="outline" disabled={resumePending} onClick={() => onResume(job.id)}>
+            <Button size="sm" variant="outline" disabled={resumePending} onClick={() => onResume?.(job.id)}>
               <RotateCcw className="size-4" />
               Reanudar
             </Button>
@@ -146,7 +146,7 @@ export function JobQuickView({
                 key={escenario}
                 size="sm"
                 variant="outline"
-                onClick={() => onCsv(job.id, escenario)}
+                onClick={() => onCsv?.(job.id, escenario)}
               >
                 <Download className="size-4" />
                 {escenario.toUpperCase()}
