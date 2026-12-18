@@ -1,7 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import {
-  ChevronDown,
-  ChevronRight,
   Download,
   Eye,
   FileSpreadsheet,
@@ -26,6 +24,7 @@ import { JobQuickView } from "@/features/sire/JobQuickView"
 import { StatusBadge } from "@/features/sire/StatusBadge"
 import { apiError } from "@/shared/lib/api/error"
 import { formatFecha, formatPeriodo } from "@/shared/lib/format"
+import { cn } from "@/shared/lib/utils"
 import { useActiveCompany } from "@/shared/stores/activeCompany"
 import { AsyncBoundary } from "@/shared/ui/async-boundary"
 import { Badge } from "@/shared/ui/badge"
@@ -35,7 +34,6 @@ import { DataTable } from "@/shared/ui/data-table"
 import { EmptyState } from "@/shared/ui/empty-state"
 import { Input } from "@/shared/ui/input"
 import { Select } from "@/shared/ui/select"
-import { TableToolbar } from "@/shared/ui/table-toolbar"
 
 import type { JobStatus, ReconciliationJob } from "@/shared/types"
 import type { ColumnDef } from "@tanstack/react-table"
@@ -54,7 +52,7 @@ export function JobsPage() {
   const [estado, setEstado] = useState<JobStatus | "todos">("todos")
   const [busqueda, setBusqueda] = useState("")
   const [abierto, setAbierto] = useState<ReconciliationJob | null>(null)
-  const [propuestasAbierto, setPropuestasAbierto] = useState(true)
+  const [vista, setVista] = useState<"conciliaciones" | "propuestas">("conciliaciones")
 
   const jobs = useQuery({
     queryKey: ["sire", "jobs", companyId],
@@ -188,93 +186,100 @@ export function JobsPage() {
           return true
         })
         const propuestas = ordenados.filter((j) => j.solo_propuesta)
+        const tabClase = (activa: boolean) =>
+          cn(
+            "flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
+            activa
+              ? "bg-background text-foreground shadow-sm"
+              : "text-muted-foreground hover:text-foreground",
+          )
         return (
-          <div className="space-y-8">
-            {propuestas.length > 0 ? (
-              <section className="space-y-3">
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div role="tablist" className="inline-flex rounded-lg border bg-muted/40 p-0.5">
                 <button
                   type="button"
-                  onClick={() => setPropuestasAbierto((v) => !v)}
-                  className="flex w-full items-center gap-2 text-left"
-                  aria-expanded={propuestasAbierto}
+                  role="tab"
+                  aria-selected={vista === "conciliaciones"}
+                  className={tabClase(vista === "conciliaciones")}
+                  onClick={() => setVista("conciliaciones")}
                 >
-                  {propuestasAbierto ? (
-                    <ChevronDown className="size-4 text-muted-foreground" />
-                  ) : (
-                    <ChevronRight className="size-4 text-muted-foreground" />
-                  )}
-                  <span className="text-sm font-semibold text-foreground">Descargas de propuesta</span>
-                  <Badge tone="info">{propuestas.length}</Badge>
-                  <span className="text-xs text-muted-foreground">
-                    · propuestas de SUNAT descargadas sin conciliar (TXT o Excel)
-                  </span>
+                  Conciliaciones
                 </button>
-                {propuestasAbierto ? (
-                  <Card>
-                    <CardContent className="p-0">
-                      <DataTable
-                        columns={columnasPropuestas}
-                        data={propuestas}
-                        getRowId={(j) => String(j.id)}
-                        empty={
-                          <p className="p-6 text-center text-sm text-muted-foreground">
-                            Aún no hay descargas de propuesta.
-                          </p>
-                        }
-                      />
-                    </CardContent>
-                  </Card>
-                ) : null}
-              </section>
-            ) : null}
-
-            <section className="space-y-4">
-              <TableToolbar
-                actions={
-                  <Link to="/sire/nueva" className={buttonVariants()}>
-                    <Plus className="size-4" />
-                    Nueva conciliación
-                  </Link>
-                }
-              >
-                <Select
-                  aria-label="Filtrar por estado"
-                  className="w-auto"
-                  value={estado}
-                  onChange={(e) => setEstado(e.target.value as JobStatus | "todos")}
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={vista === "propuestas"}
+                  className={tabClase(vista === "propuestas")}
+                  onClick={() => setVista("propuestas")}
                 >
-                  {FILTRO_ESTADO.map((o) => (
-                    <option key={o.value} value={o.value}>
-                      {o.label}
-                    </option>
-                  ))}
-                </Select>
-                <div className="relative">
-                  <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input
-                    type="search"
-                    value={busqueda}
-                    onChange={(e) => setBusqueda(e.target.value)}
-                    placeholder="Buscar periodo o archivo…"
-                    className="h-9 w-56 pl-8"
-                  />
+                  Descargas de propuesta
+                  {propuestas.length > 0 ? <Badge tone="info">{propuestas.length}</Badge> : null}
+                </button>
+              </div>
+              <Link to="/sire/nueva" className={buttonVariants()}>
+                <Plus className="size-4" />
+                Nueva conciliación
+              </Link>
+            </div>
+
+            {vista === "conciliaciones" ? (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center gap-3">
+                  <Select
+                    aria-label="Filtrar por estado"
+                    className="w-auto"
+                    value={estado}
+                    onChange={(e) => setEstado(e.target.value as JobStatus | "todos")}
+                  >
+                    {FILTRO_ESTADO.map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </Select>
+                  <div className="relative">
+                    <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      type="search"
+                      value={busqueda}
+                      onChange={(e) => setBusqueda(e.target.value)}
+                      placeholder="Buscar periodo o archivo…"
+                      className="h-9 w-56 pl-8"
+                    />
+                  </div>
                 </div>
-              </TableToolbar>
+                <Card>
+                  <CardContent className="p-0">
+                    <DataTable
+                      columns={columnas}
+                      data={conciliaciones}
+                      getRowId={(j) => String(j.id)}
+                      empty={
+                        <p className="p-6 text-center text-sm text-muted-foreground">
+                          Ninguna conciliación con esos filtros.
+                        </p>
+                      }
+                    />
+                  </CardContent>
+                </Card>
+              </div>
+            ) : (
               <Card>
                 <CardContent className="p-0">
                   <DataTable
-                    columns={columnas}
-                    data={conciliaciones}
+                    columns={columnasPropuestas}
+                    data={propuestas}
                     getRowId={(j) => String(j.id)}
                     empty={
                       <p className="p-6 text-center text-sm text-muted-foreground">
-                        Ninguna conciliación con esos filtros.
+                        Aún no hay descargas de propuesta. Pídelas desde «Nueva».
                       </p>
                     }
                   />
                 </CardContent>
               </Card>
-            </section>
+            )}
           </div>
         )
       }}
