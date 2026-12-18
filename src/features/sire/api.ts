@@ -268,11 +268,30 @@ export function descargarCsv(jobId: number, escenario: "a" | "b" | "c" | "d"): P
   )
 }
 
-export function descargarPropuesta(
+export async function descargarPropuesta(
   jobId: number,
   formato: "txt" | "xlsx" | "partes",
 ): Promise<void> {
-  const ext = formato === "partes" ? "zip" : formato
+  // El Excel único (xlsx) se genera al vuelo y es pequeño → va por blob.
+  if (formato === "xlsx") {
+    return descargar(`/api/sire/jobs/${jobId}/propuesta?formato=xlsx`, `propuesta-sunat-${jobId}.xlsx`)
+  }
+  // TXT y ZIP de partes son archivos guardados y pueden ser enormes (GB). Se bajan
+  // directo de R2 con URL firmada, sin pasar por la memoria del navegador ni del servidor.
+  const ext = formato === "partes" ? "zip" : "txt"
+  const { data } = await api.get<{ url: string | null }>(
+    `/api/sire/jobs/${jobId}/propuesta/url?formato=${formato}`,
+  )
+  if (data.url) {
+    const enlace = document.createElement("a")
+    enlace.href = data.url
+    enlace.rel = "noopener"
+    document.body.appendChild(enlace)
+    enlace.click()
+    enlace.remove()
+    return
+  }
+  // Respaldo (almacenamiento local en desarrollo, sin URL firmada): streaming por el backend.
   return descargar(
     `/api/sire/jobs/${jobId}/propuesta?formato=${formato}`,
     `propuesta-sunat-${jobId}.${ext}`,
