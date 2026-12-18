@@ -1,10 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { Download, Eye, Inbox, Plus, RotateCcw, Search } from "lucide-react"
+import { Download, Eye, FileSpreadsheet, FileText, Inbox, Plus, RotateCcw, Search } from "lucide-react"
 import { useState } from "react"
 import { Link } from "react-router-dom"
 import { toast } from "sonner"
 
-import { descargarCsv, descargarReporte, listJobs, resumeJob } from "@/features/sire/api"
+import {
+  descargarCsv,
+  descargarPropuesta,
+  descargarReporte,
+  listJobs,
+  resumeJob,
+} from "@/features/sire/api"
 import { JobQuickView } from "@/features/sire/JobQuickView"
 import { StatusBadge } from "@/features/sire/StatusBadge"
 import { apiError } from "@/shared/lib/api/error"
@@ -59,6 +65,10 @@ export function JobsPage() {
     onError: (err) => toast.error(apiError(err, "No se pudo descargar")),
   })
 
+  function bajarPropuesta(id: number, formato: "txt" | "xlsx" | "partes") {
+    descargarPropuesta(id, formato).catch((e) => toast.error(apiError(e, "No se pudo descargar")))
+  }
+
   const columnas: ColumnDef<ReconciliationJob>[] = [
     { header: "#", cell: ({ row }) => <span className="font-mono text-xs">#{row.original.id}</span> },
     { header: "Periodo", cell: ({ row }) => <span className="font-medium tabular-nums">{formatPeriodo(row.original.periodo)}</span> },
@@ -89,11 +99,48 @@ export function JobsPage() {
     },
   ]
 
+  const columnasPropuestas: ColumnDef<ReconciliationJob>[] = [
+    { header: "#", cell: ({ row }) => <span className="font-mono text-xs">#{row.original.id}</span> },
+    { header: "Periodo", cell: ({ row }) => <span className="font-medium tabular-nums">{formatPeriodo(row.original.periodo)}</span> },
+    { header: "Libro", cell: ({ row }) => <span className="capitalize">{row.original.tipo_libro}</span> },
+    { header: "Estado", cell: ({ row }) => <StatusBadge status={row.original.status} /> },
+    { header: "Creado", cell: ({ row }) => <span className="text-muted-foreground">{formatFecha(row.original.created_at)}</span> },
+    {
+      header: "",
+      id: "acciones",
+      cell: ({ row }) => {
+        const job = row.original
+        return (
+          <div className="flex justify-end gap-1">
+            <Button size="icon" variant="ghost" aria-label="Ver detalle" onClick={() => setAbierto(job)}>
+              <Eye className="size-4" />
+            </Button>
+            {job.has_propuesta ? (
+              <>
+                <Button size="icon" variant="ghost" aria-label="Descargar TXT" onClick={() => bajarPropuesta(job.id, "txt")}>
+                  <FileText className="size-4" />
+                </Button>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  aria-label="Descargar Excel"
+                  onClick={() => bajarPropuesta(job.id, job.has_propuesta_partes ? "partes" : "xlsx")}
+                >
+                  <FileSpreadsheet className="size-4" />
+                </Button>
+              </>
+            ) : null}
+          </div>
+        )
+      },
+    },
+  ]
+
   return (
     <>
     <AsyncBoundary
       query={jobs}
-      isEmpty={(d) => d.filter((j) => !j.solo_propuesta).length === 0}
+      isEmpty={(d) => d.length === 0}
       empty={
         <EmptyState
           icon={Inbox}
@@ -110,64 +157,91 @@ export function JobsPage() {
     >
       {(data) => {
         const q = busqueda.trim().toLowerCase()
-        const filtrados = [...data]
-          .sort((a, b) => b.id - a.id)
-          .filter((j) => {
-            if (j.solo_propuesta) return false // los pedidos de propuesta van en su pestaña
-            if (estado !== "todos" && j.status !== estado) return false
-            if (q) {
-              const texto = `${j.periodo} ${j.empresa_filename ?? ""} ${j.tipo_libro}`.toLowerCase()
-              if (!texto.includes(q)) return false
-            }
-            return true
-          })
+        const ordenados = [...data].sort((a, b) => b.id - a.id)
+        const conciliaciones = ordenados.filter((j) => {
+          if (j.solo_propuesta) return false // los pedidos de propuesta van en su propia lista
+          if (estado !== "todos" && j.status !== estado) return false
+          if (q) {
+            const texto = `${j.periodo} ${j.empresa_filename ?? ""} ${j.tipo_libro}`.toLowerCase()
+            if (!texto.includes(q)) return false
+          }
+          return true
+        })
+        const propuestas = ordenados.filter((j) => j.solo_propuesta)
         return (
-          <div className="space-y-4">
-            <TableToolbar
-              actions={
-                <Link to="/sire/nueva" className={buttonVariants()}>
-                  <Plus className="size-4" />
-                  Nueva conciliación
-                </Link>
-              }
-            >
-              <Select
-                aria-label="Filtrar por estado"
-                className="w-auto"
-                value={estado}
-                onChange={(e) => setEstado(e.target.value as JobStatus | "todos")}
+          <div className="space-y-8">
+            <section className="space-y-4">
+              <TableToolbar
+                actions={
+                  <Link to="/sire/nueva" className={buttonVariants()}>
+                    <Plus className="size-4" />
+                    Nueva conciliación
+                  </Link>
+                }
               >
-                {FILTRO_ESTADO.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
-                  </option>
-                ))}
-              </Select>
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                <Input
-                  type="search"
-                  value={busqueda}
-                  onChange={(e) => setBusqueda(e.target.value)}
-                  placeholder="Buscar periodo o archivo…"
-                  className="h-9 w-56 pl-8"
-                />
-              </div>
-            </TableToolbar>
-            <Card>
-              <CardContent className="p-0">
-                <DataTable
-                  columns={columnas}
-                  data={filtrados}
-                  getRowId={(j) => String(j.id)}
-                  empty={
-                    <p className="p-6 text-center text-sm text-muted-foreground">
-                      Ningún job con esos filtros.
-                    </p>
-                  }
-                />
-              </CardContent>
-            </Card>
+                <Select
+                  aria-label="Filtrar por estado"
+                  className="w-auto"
+                  value={estado}
+                  onChange={(e) => setEstado(e.target.value as JobStatus | "todos")}
+                >
+                  {FILTRO_ESTADO.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label}
+                    </option>
+                  ))}
+                </Select>
+                <div className="relative">
+                  <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    type="search"
+                    value={busqueda}
+                    onChange={(e) => setBusqueda(e.target.value)}
+                    placeholder="Buscar periodo o archivo…"
+                    className="h-9 w-56 pl-8"
+                  />
+                </div>
+              </TableToolbar>
+              <Card>
+                <CardContent className="p-0">
+                  <DataTable
+                    columns={columnas}
+                    data={conciliaciones}
+                    getRowId={(j) => String(j.id)}
+                    empty={
+                      <p className="p-6 text-center text-sm text-muted-foreground">
+                        Ninguna conciliación con esos filtros.
+                      </p>
+                    }
+                  />
+                </CardContent>
+              </Card>
+            </section>
+
+            {propuestas.length > 0 ? (
+              <section className="space-y-3">
+                <div>
+                  <h3 className="text-sm font-semibold text-foreground">Descargas de propuesta</h3>
+                  <p className="text-xs text-muted-foreground">
+                    Propuestas de SUNAT descargadas sin conciliar (TXT o Excel).
+                  </p>
+                </div>
+                <Card>
+                  <CardContent className="p-0">
+                    <DataTable
+                      columns={columnasPropuestas}
+                      data={propuestas}
+                      getRowId={(j) => String(j.id)}
+                      empty={
+                        <p className="p-6 text-center text-sm text-muted-foreground">
+                          Aún no hay descargas de propuesta.
+                        </p>
+                      }
+                    />
+                  </CardContent>
+                </Card>
+              </section>
+            ) : null}
           </div>
         )
       }}
