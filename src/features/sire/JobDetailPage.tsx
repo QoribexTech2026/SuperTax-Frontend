@@ -14,7 +14,13 @@ import {
 import { Link, useParams } from "react-router-dom"
 import { toast } from "sonner"
 
-import { descargarCsv, descargarReporte, getJob, resumeJob } from "@/features/sire/api"
+import {
+  descargarCsv,
+  descargarPropuesta,
+  descargarReporte,
+  getJob,
+  resumeJob,
+} from "@/features/sire/api"
 import { apiError } from "@/shared/lib/api/error"
 import { Alert, AlertDescription } from "@/shared/ui/alert"
 import { StatusBadge } from "@/features/sire/StatusBadge"
@@ -145,10 +151,12 @@ export function JobDetailPage() {
           <Loader2 className="animate-spin" />
           <AlertDescription>
             {job.status === "en_cola"
-              ? "La conciliación está en cola, iniciará en breve…"
-              : esReuso
-                ? `Reutilizando propuesta generada el ${fmtFecha(job.propuesta_origen_at!)} — sin espera de SUNAT. Procesando…`
-                : "Descargando propuesta SUNAT y procesando registros. Esta página se actualiza automáticamente cada 3 segundos."}
+              ? "En cola, iniciará en breve…"
+              : job.solo_propuesta
+                ? "Descargando la propuesta de SUNAT. Puede tardar unos minutos; esta página se actualiza sola."
+                : esReuso
+                  ? `Reutilizando propuesta generada el ${fmtFecha(job.propuesta_origen_at!)} — sin espera de SUNAT. Procesando…`
+                  : "Descargando propuesta SUNAT y procesando registros. Esta página se actualiza automáticamente cada 3 segundos."}
           </AlertDescription>
         </Alert>
       )}
@@ -185,8 +193,12 @@ export function JobDetailPage() {
             {job.periodo.slice(0, 4)}/{job.periodo.slice(4)}
           </p>
         </InfoCard>
-        <InfoCard label="Archivo empresa">
-          <p className="truncate text-sm">{job.empresa_filename ?? "—"}</p>
+        <InfoCard label={job.solo_propuesta ? "Tipo" : "Archivo empresa"}>
+          <p className="truncate text-sm">
+            {job.solo_propuesta
+              ? `Propuesta ${job.tipo_libro === "ventas" ? "Ventas" : "Compras"}`
+              : (job.empresa_filename ?? "—")}
+          </p>
         </InfoCard>
         <InfoCard label="Creado">
           <p className="text-sm">{fmtFecha(job.created_at)}</p>
@@ -243,7 +255,7 @@ export function JobDetailPage() {
         </>
       )}
 
-      {job.status === "completado" && job.has_report && (
+      {job.status === "completado" && (job.has_report || job.has_propuesta) && (
         <>
           <Separator />
           <Card>
@@ -254,12 +266,14 @@ export function JobDetailPage() {
               </CardTitle>
             </CardHeader>
             <CardContent className="flex flex-wrap gap-3">
-              <Button
-                onClick={() => bajar(() => descargarReporte(job.id), "No se pudo descargar el reporte")}
-              >
-                <Download className="size-4" />
-                Reporte Excel
-              </Button>
+              {job.has_report && (
+                <Button
+                  onClick={() => bajar(() => descargarReporte(job.id), "No se pudo descargar el reporte")}
+                >
+                  <Download className="size-4" />
+                  Reporte Excel
+                </Button>
+              )}
               {(["a", "b", "c", "d"] as const).map((esc) =>
                 job[`has_csv_${esc}` as const] ? (
                   <Button
@@ -271,6 +285,28 @@ export function JobDetailPage() {
                     CSV Escenario {esc.toUpperCase()}
                   </Button>
                 ) : null,
+              )}
+              {job.has_propuesta && (
+                <>
+                  <Button
+                    variant="outline"
+                    onClick={() =>
+                      bajar(() => descargarPropuesta(job.id, "txt"), "No se pudo descargar la propuesta")
+                    }
+                  >
+                    <FileText className="size-4" />
+                    Propuesta SUNAT (TXT)
+                  </Button>
+                  <Button
+                    variant="outline"
+                    onClick={() =>
+                      bajar(() => descargarPropuesta(job.id, "xlsx"), "No se pudo descargar la propuesta")
+                    }
+                  >
+                    <FileSpreadsheet className="size-4" />
+                    Propuesta SUNAT (Excel)
+                  </Button>
+                </>
               )}
             </CardContent>
           </Card>

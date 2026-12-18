@@ -51,6 +51,19 @@ export async function createJob(input: CreateJobInput): Promise<ReconciliationJo
   return data
 }
 
+export async function crearPedidoPropuesta(
+  periodo: string,
+  tipoLibro: TipoLibro,
+): Promise<ReconciliationJob> {
+  const form = new FormData()
+  form.append("periodo", periodo)
+  form.append("tipo_libro", tipoLibro)
+  const { data } = await api.post<ReconciliationJob>("/api/sire/jobs/propuesta", form, {
+    headers: { "Content-Type": undefined },
+  })
+  return data
+}
+
 export async function getJob(jobId: number): Promise<ReconciliationJob> {
   const { data } = await api.get<ReconciliationJob>(`/api/sire/jobs/${jobId}`)
   return data
@@ -252,5 +265,12 @@ export function descargarCsv(jobId: number, escenario: "a" | "b" | "c" | "d"): P
   return descargar(
     `/api/sire/jobs/${jobId}/report/csv/${escenario}`,
     `escenario-${escenario}-${jobId}.csv`,
+  )
+}
+
+export function descargarPropuesta(jobId: number, formato: "txt" | "xlsx"): Promise<void> {
+  return descargar(
+    `/api/sire/jobs/${jobId}/propuesta?formato=${formato}`,
+    `propuesta-sunat-${jobId}.${formato}`,
   )
 }
