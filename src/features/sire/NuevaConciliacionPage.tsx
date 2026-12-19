@@ -301,6 +301,23 @@ export function NuevaConciliacionPage() {
                 </label>
               )}
 
+              <label className="flex cursor-pointer items-start gap-2 rounded-lg border bg-muted/30 p-3 text-sm">
+                <input
+                  type="checkbox"
+                  checked={guardarPropuesta}
+                  onChange={(e) => setGuardarPropuesta(e.target.checked)}
+                  className="mt-0.5"
+                />
+                <span>
+                  Guardar la propuesta SUNAT para descargarla después
+                  <span className="block text-xs text-muted-foreground">
+                    Déjala sin marcar si solo necesitas el reporte: la conciliación va más
+                    rápida. Si la marcas, podrás descargar la propuesta (TXT o Excel) desde el
+                    detalle.
+                  </span>
+                </span>
+              </label>
+
               {ofrecerReuso && (
                 <Alert variant="info" className="flex-col items-stretch gap-3">
                   <div className="flex items-center gap-2 text-sm font-semibold">
@@ -488,23 +505,6 @@ export function NuevaConciliacionPage() {
                   )}
                 </div>
               )}
-
-              <label className="flex cursor-pointer items-start gap-2 rounded-lg border bg-muted/30 p-3 text-sm">
-                <input
-                  type="checkbox"
-                  checked={guardarPropuesta}
-                  onChange={(e) => setGuardarPropuesta(e.target.checked)}
-                  className="mt-0.5"
-                />
-                <span>
-                  Guardar la propuesta SUNAT para descargarla después
-                  <span className="block text-xs text-muted-foreground">
-                    Déjala sin marcar si solo necesitas el reporte: la conciliación va más
-                    rápida. Si la marcas, podrás descargar la propuesta (TXT o Excel) desde el
-                    detalle.
-                  </span>
-                </span>
-              </label>
 
               <Button type="submit" className="w-full" disabled={bloqueado || ocupado}>
                 {crear.isPending ? (
