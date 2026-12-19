@@ -55,6 +55,7 @@ export function NuevaConciliacionPage() {
   const [reutilizar, setReutilizar] = useState(true)
   const [sinSire, setSinSire] = useState(false)
   const [incluirDashboard, setIncluirDashboard] = useState(true)
+  const [guardarPropuesta, setGuardarPropuesta] = useState(false)
 
   const [analisis, setAnalisis] = useState<AnalisisArchivo | null>(null)
   const [mapeoConfig, setMapeoConfig] = useState<MapeoConfig | null>(null)
@@ -136,6 +137,7 @@ export function NuevaConciliacionPage() {
         cobertura_fechas: tipoLibro === "ventas" && analisis ? (cobertura ?? null) : null,
         mapeo_columnas: analisis?.solo_lectura ? null : mapeoConfig,
         guardar_formato: puedeGuardar && guardarFormato,
+        guardar_propuesta: guardarPropuesta,
         archivos_mes_anterior: tipoLibro === "ventas" ? filesMesAnterior : [],
       }),
     onSuccess: (job) => {
@@ -486,6 +488,23 @@ export function NuevaConciliacionPage() {
                   )}
                 </div>
               )}
+
+              <label className="flex cursor-pointer items-start gap-2 rounded-lg border bg-muted/30 p-3 text-sm">
+                <input
+                  type="checkbox"
+                  checked={guardarPropuesta}
+                  onChange={(e) => setGuardarPropuesta(e.target.checked)}
+                  className="mt-0.5"
+                />
+                <span>
+                  Guardar la propuesta SUNAT para descargarla después
+                  <span className="block text-xs text-muted-foreground">
+                    Déjala sin marcar si solo necesitas el reporte: la conciliación va más
+                    rápida. Si la marcas, podrás descargar la propuesta (TXT o Excel) desde el
+                    detalle.
+                  </span>
+                </span>
+              </label>
 
               <Button type="submit" className="w-full" disabled={bloqueado || ocupado}>
                 {crear.isPending ? (

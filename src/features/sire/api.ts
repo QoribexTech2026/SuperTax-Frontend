@@ -19,6 +19,8 @@ export interface CreateJobInput {
   cobertura_fechas: string[] | null
   mapeo_columnas?: MapeoConfig | null
   guardar_formato?: boolean
+  // Guardar también la propuesta SUNAT para descargarla luego (opt-in).
+  guardar_propuesta?: boolean
   // PLE de meses previos (opcional, solo ventas): duplicidad contra todos y
   // correlatividad contra el más reciente.
   archivos_mes_anterior?: File[]
@@ -39,6 +41,7 @@ export async function createJob(input: CreateJobInput): Promise<ReconciliationJo
     form.append("mapeo_columnas", JSON.stringify(input.mapeo_columnas))
   }
   if (input.guardar_formato) form.append("guardar_formato", "true")
+  if (input.guardar_propuesta) form.append("guardar_propuesta", "true")
   if (input.tipo_libro === "ventas" && input.archivos_mes_anterior) {
     for (const prev of input.archivos_mes_anterior) {
       form.append("archivos_mes_anterior", prev)
@@ -244,6 +247,8 @@ export async function guardarFormato(
 }
 
 // ─────────────────────── Descargas ───────────────────────
+// Respaldo: baja por el backend buffereando en el navegador (archivos chicos o
+// almacenamiento local de desarrollo sin URL firmada).
 async function descargar(url: string, fallback: string): Promise<void> {
   const resp = await api.get(url, { responseType: "blob" })
   const disposition = resp.headers["content-disposition"] as string | undefined
@@ -257,18 +262,49 @@ async function descargar(url: string, fallback: string): Promise<void> {
   URL.revokeObjectURL(objectUrl)
 }
 
+// Dispara la descarga directa del navegador desde una URL (R2 fuerza la descarga
+// con Content-Disposition); no carga el archivo en memoria.
+function abrirDescargaDirecta(url: string): void {
+  const enlace = document.createElement("a")
+  enlace.href = url
+  enlace.rel = "noopener"
+  document.body.appendChild(enlace)
+  enlace.click()
+  enlace.remove()
+}
+
+// Pide la URL firmada y baja directo de R2; si el backend no la soporta (local),
+// cae al streaming por el servidor.
+async function descargarArchivoGuardado(
+  urlFirmadaEndpoint: string,
+  streamingEndpoint: string,
+  fallbackNombre: string,
+): Promise<void> {
+  const { data } = await api.get<{ url: string | null }>(urlFirmadaEndpoint)
+  if (data.url) {
+    abrirDescargaDirecta(data.url)
+    return
+  }
+  await descargar(streamingEndpoint, fallbackNombre)
+}
+
 export function descargarReporte(jobId: number): Promise<void> {
-  return descargar(`/api/sire/jobs/${jobId}/report`, `reporte-${jobId}.xlsx`)
+  return descargarArchivoGuardado(
+    `/api/sire/jobs/${jobId}/report/url`,
+    `/api/sire/jobs/${jobId}/report`,
+    `reporte-${jobId}.xlsx`,
+  )
 }
 
 export function descargarCsv(jobId: number, escenario: "a" | "b" | "c" | "d"): Promise<void> {
-  return descargar(
+  return descargarArchivoGuardado(
+    `/api/sire/jobs/${jobId}/report/csv/${escenario}/url`,
     `/api/sire/jobs/${jobId}/report/csv/${escenario}`,
     `escenario-${escenario}-${jobId}.csv`,
   )
 }
 
-export async function descargarPropuesta(
+export function descargarPropuesta(
   jobId: number,
   formato: "txt" | "xlsx" | "partes",
 ): Promise<void> {
@@ -276,23 +312,10 @@ export async function descargarPropuesta(
   if (formato === "xlsx") {
     return descargar(`/api/sire/jobs/${jobId}/propuesta?formato=xlsx`, `propuesta-sunat-${jobId}.xlsx`)
   }
-  // TXT y ZIP de partes son archivos guardados y pueden ser enormes (GB). Se bajan
-  // directo de R2 con URL firmada, sin pasar por la memoria del navegador ni del servidor.
+  // TXT y ZIP de partes son archivos guardados y pueden ser enormes (GB) → directo de R2.
   const ext = formato === "partes" ? "zip" : "txt"
-  const { data } = await api.get<{ url: string | null }>(
+  return descargarArchivoGuardado(
     `/api/sire/jobs/${jobId}/propuesta/url?formato=${formato}`,
-  )
-  if (data.url) {
-    const enlace = document.createElement("a")
-    enlace.href = data.url
-    enlace.rel = "noopener"
-    document.body.appendChild(enlace)
-    enlace.click()
-    enlace.remove()
-    return
-  }
-  // Respaldo (almacenamiento local en desarrollo, sin URL firmada): streaming por el backend.
-  return descargar(
     `/api/sire/jobs/${jobId}/propuesta?formato=${formato}`,
     `propuesta-sunat-${jobId}.${ext}`,
   )
