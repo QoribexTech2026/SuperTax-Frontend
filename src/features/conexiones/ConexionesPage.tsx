@@ -43,11 +43,20 @@ function Configurado({ ok }: { ok: boolean }) {
 /** Credencial SOL (usuario + clave), compartida por Descarga SUNAT y SIRE. */
 function SolCard({ sunat, sire, ruc }: { sunat: boolean; sire: boolean; ruc: string }) {
   const queryClient = useQueryClient()
+  const companyId = useActiveCompany((s) => s.companyId)
   const [usuario, setUsuario] = useState("")
   const [clave, setClave] = useState("")
 
-  const sunatCred = useQuery({ queryKey: ["sunat", "cred"], queryFn: getSunatCred, enabled: sunat })
-  const sireCred = useQuery({ queryKey: ["sire", "cred"], queryFn: getSireCred, enabled: sire })
+  const sunatCred = useQuery({
+    queryKey: ["sunat", "credentials", companyId],
+    queryFn: getSunatCred,
+    enabled: sunat && companyId != null,
+  })
+  const sireCred = useQuery({
+    queryKey: ["sire", "credentials", companyId],
+    queryFn: getSireCred,
+    enabled: sire && companyId != null,
+  })
 
   const usuarioActual = sunatCred.data?.usuario ?? sireCred.data?.usuario_sol ?? ""
   const configurado = Boolean(sunatCred.data?.configured || sireCred.data?.configured)
@@ -73,8 +82,8 @@ function SolCard({ sunat, sire, ruc }: { sunat: boolean; sire: boolean; ruc: str
     onSuccess: () => {
       toast.success("Credenciales SOL guardadas")
       setClave("")
-      queryClient.invalidateQueries({ queryKey: ["sunat", "cred"] })
-      queryClient.invalidateQueries({ queryKey: ["sire", "cred"] })
+      queryClient.invalidateQueries({ queryKey: ["sunat", "credentials"] })
+      queryClient.invalidateQueries({ queryKey: ["sire", "credentials"] })
     },
     onError: (err) => toast.error(apiError(err, "No se pudieron guardar")),
   })
@@ -120,10 +129,15 @@ function SolCard({ sunat, sire, ruc }: { sunat: boolean; sire: boolean; ruc: str
 /** Credenciales de la API SIRE (client_id + client_secret), específicas de SIRE. */
 function ApiSireCard() {
   const queryClient = useQueryClient()
+  const companyId = useActiveCompany((s) => s.companyId)
   const [clientId, setClientId] = useState("")
   const [clientSecret, setClientSecret] = useState("")
 
-  const cred = useQuery({ queryKey: ["sire", "cred"], queryFn: getSireCred })
+  const cred = useQuery({
+    queryKey: ["sire", "credentials", companyId],
+    queryFn: getSireCred,
+    enabled: companyId != null,
+  })
 
   const guardar = useMutation({
     mutationFn: () =>
@@ -136,7 +150,7 @@ function ApiSireCard() {
     onSuccess: () => {
       toast.success("Credenciales de API SIRE guardadas")
       setClientSecret("")
-      queryClient.invalidateQueries({ queryKey: ["sire", "cred"] })
+      queryClient.invalidateQueries({ queryKey: ["sire", "credentials"] })
     },
     onError: (err) => toast.error(apiError(err, "No se pudieron guardar")),
   })
@@ -178,10 +192,15 @@ function ApiSireCard() {
 /** Credenciales de la API de Validez (Consulta de Validez), distintas a las del SIRE. */
 function ApiValidezCard() {
   const queryClient = useQueryClient()
+  const companyId = useActiveCompany((s) => s.companyId)
   const [clientId, setClientId] = useState("")
   const [clientSecret, setClientSecret] = useState("")
 
-  const cred = useQuery({ queryKey: ["sire", "validez-cred"], queryFn: getValidezCredentials })
+  const cred = useQuery({
+    queryKey: ["sire", "validez-credentials", companyId],
+    queryFn: getValidezCredentials,
+    enabled: companyId != null,
+  })
 
   const guardar = useMutation({
     mutationFn: () =>
@@ -192,7 +211,7 @@ function ApiValidezCard() {
     onSuccess: () => {
       toast.success("Credenciales de API Validez guardadas")
       setClientSecret("")
-      queryClient.invalidateQueries({ queryKey: ["sire", "validez-cred"] })
+      queryClient.invalidateQueries({ queryKey: ["sire", "validez-credentials"] })
     },
     onError: (err) => toast.error(apiError(err, "No se pudieron guardar")),
   })
@@ -249,7 +268,12 @@ function ApiValidezCard() {
 
 function DriveCard() {
   const queryClient = useQueryClient()
-  const status = useQuery({ queryKey: ["sunat", "drive"], queryFn: getDriveStatus })
+  const companyId = useActiveCompany((s) => s.companyId)
+  const status = useQuery({
+    queryKey: ["sunat", "drive", companyId],
+    queryFn: getDriveStatus,
+    enabled: companyId != null,
+  })
 
   const conectar = useMutation({
     mutationFn: getDriveAuthUrl,
@@ -296,7 +320,12 @@ function DriveCard() {
 }
 
 function BuzonesCard() {
-  const buzones = useQuery({ queryKey: ["correos", "mailboxes"], queryFn: listMailboxes })
+  const companyId = useActiveCompany((s) => s.companyId)
+  const buzones = useQuery({
+    queryKey: ["correos", "mailboxes", companyId],
+    queryFn: listMailboxes,
+    enabled: companyId != null,
+  })
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between gap-3">
@@ -367,9 +396,12 @@ function ConexionesPanel() {
 /** Overlay global de Conexiones (se monta una vez en el AppShell). */
 export function ConexionesDrawer() {
   const { open, cerrar } = useConexiones()
+  const companyId = useActiveCompany((s) => s.companyId)
   return (
     <Drawer open={open} onClose={cerrar} title="Conexiones" className="max-w-2xl">
-      {open ? <ConexionesPanel /> : null}
+      {/* key por empresa: al cambiar de empresa se remonta el panel y se limpian
+          los campos escritos/autollenados (usuario, clave, secrets). */}
+      {open ? <ConexionesPanel key={companyId ?? "none"} /> : null}
     </Drawer>
   )
 }
